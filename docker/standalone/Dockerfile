@@ -16,6 +16,10 @@
 #   docker build -t hindsight-cp --build-arg INCLUDE_API=false .         # Control Plane only
 #   docker build -t hindsight --build-arg PRELOAD_ML_MODELS=false .      # Skip ML model preload
 #   docker build -t hindsight --build-arg INCLUDE_LOCAL_MODELS=false .   # Skip local ML deps (for external providers)
+#   docker build -t hindsight-custom \
+#     --target standalone-external-auth \
+#     --build-arg INCLUDE_LOCAL_MODELS=false \
+#     --build-arg PRELOAD_ML_MODELS=false .                              # API+UI+embedded pg0 with runtime auth/external-provider checks
 
 ARG INCLUDE_API=true
 ARG INCLUDE_CP=true
@@ -400,6 +404,19 @@ ENV HF_HUB_VERBOSITY=error
 ENV TOKENIZERS_PARALLELISM=false
 
 CMD ["/app/start-all.sh"]
+
+# =============================================================================
+# Stage: Final Image - Standalone with embedded pg0, API key auth, external providers
+# =============================================================================
+FROM standalone AS standalone-external-auth
+
+# This target keeps the same single-container topology (API + Control Plane +
+# embedded pg0) but makes the runtime contract explicit for self-hosted setups:
+# API key auth is required, the control plane reuses that key automatically, and
+# embeddings/reranking must be supplied by external providers at runtime.
+ENV HINDSIGHT_REQUIRE_API_KEY_AUTH=true
+ENV HINDSIGHT_ENFORCE_EXTERNAL_LLM_PROVIDER=true
+ENV HINDSIGHT_ENFORCE_EXTERNAL_MODEL_PROVIDERS=true
 
 # =============================================================================
 # Default target selection based on build args

@@ -24,6 +24,12 @@ NC='\033[0m'
 
 BASE_URL="${1:-http://localhost:8888}"
 BANK_ID="smoke-test-$$"
+AUTH_TOKEN="${HINDSIGHT_API_AUTH_TOKEN:-${HINDSIGHT_API_TENANT_API_KEY:-${HINDSIGHT_CP_DATAPLANE_API_KEY:-}}}"
+AUTH_HEADER=()
+
+if [ -n "$AUTH_TOKEN" ]; then
+  AUTH_HEADER=(-H "Authorization: Bearer $AUTH_TOKEN")
+fi
 
 echo "Running retain/recall smoke test against: $BASE_URL"
 echo "Bank: $BANK_ID"
@@ -32,6 +38,7 @@ echo "Bank: $BANK_ID"
 echo ""
 echo "--- Retain ---"
 RETAIN_RESPONSE=$(curl -sf -X POST "$BASE_URL/v1/default/banks/$BANK_ID/memories" \
+  "${AUTH_HEADER[@]}" \
   -H "Content-Type: application/json" \
   -d '{"items": [{"content": "Alice is a software engineer who loves Python and distributed systems."}]}')
 echo "$RETAIN_RESPONSE" | python3 -m json.tool 2>/dev/null || echo "$RETAIN_RESPONSE"
@@ -47,6 +54,7 @@ echo "Retain: OK"
 echo ""
 echo "--- Recall ---"
 RECALL_RESPONSE=$(curl -sf -X POST "$BASE_URL/v1/default/banks/$BANK_ID/memories/recall" \
+  "${AUTH_HEADER[@]}" \
   -H "Content-Type: application/json" \
   -d '{"query": "What does Alice do?"}')
 echo "$RECALL_RESPONSE" | python3 -m json.tool 2>/dev/null || echo "$RECALL_RESPONSE"

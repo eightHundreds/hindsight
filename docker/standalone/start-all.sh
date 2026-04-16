@@ -1,6 +1,76 @@
 #!/bin/bash
 set -e
 
+API_KEY_TENANT_EXTENSION="hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension"
+
+fail_startup() {
+    echo "❌ $1" >&2
+    exit 1
+}
+
+ensure_api_key_auth() {
+    if [ "${HINDSIGHT_REQUIRE_API_KEY_AUTH:-false}" != "true" ]; then
+        return
+    fi
+
+    if [ -z "${HINDSIGHT_API_TENANT_API_KEY:-}" ]; then
+        fail_startup "HINDSIGHT_API_TENANT_API_KEY must be set when HINDSIGHT_REQUIRE_API_KEY_AUTH=true."
+    fi
+
+    if [ -n "${HINDSIGHT_API_TENANT_EXTENSION:-}" ] && \
+        [ "${HINDSIGHT_API_TENANT_EXTENSION}" != "$API_KEY_TENANT_EXTENSION" ]; then
+        fail_startup \
+            "HINDSIGHT_REQUIRE_API_KEY_AUTH=true expects HINDSIGHT_API_TENANT_EXTENSION=$API_KEY_TENANT_EXTENSION."
+    fi
+
+    export HINDSIGHT_API_TENANT_EXTENSION="$API_KEY_TENANT_EXTENSION"
+
+    # Mirror the API key into the control plane so the web UI keeps working when
+    # the single-container deployment protects the API with the built-in tenant
+    # extension. Without this, the UI would boot successfully but every API call
+    # would fail with 401 until operators duplicated the same secret manually.
+    if [ -z "${HINDSIGHT_CP_DATAPLANE_API_KEY:-}" ]; then
+        export HINDSIGHT_CP_DATAPLANE_API_KEY="$HINDSIGHT_API_TENANT_API_KEY"
+    fi
+}
+
+ensure_external_llm_provider() {
+    if [ "${HINDSIGHT_ENFORCE_EXTERNAL_LLM_PROVIDER:-false}" != "true" ]; then
+        return
+    fi
+
+    case "${HINDSIGHT_API_LLM_PROVIDER:-openai}" in
+        llamacpp | none)
+            fail_startup \
+                "HINDSIGHT_API_LLM_PROVIDER=${HINDSIGHT_API_LLM_PROVIDER:-openai} is not allowed when HINDSIGHT_ENFORCE_EXTERNAL_LLM_PROVIDER=true."
+            ;;
+    esac
+}
+
+ensure_external_model_providers() {
+    if [ "${HINDSIGHT_ENFORCE_EXTERNAL_MODEL_PROVIDERS:-false}" != "true" ]; then
+        return
+    fi
+
+    case "${HINDSIGHT_API_EMBEDDINGS_PROVIDER:-}" in
+        "" | local)
+            fail_startup \
+                "Set HINDSIGHT_API_EMBEDDINGS_PROVIDER to an external provider when HINDSIGHT_ENFORCE_EXTERNAL_MODEL_PROVIDERS=true."
+            ;;
+    esac
+
+    case "${HINDSIGHT_API_RERANKER_PROVIDER:-}" in
+        "" | local | flashrank | jina-mlx | rrf)
+            fail_startup \
+                "Set HINDSIGHT_API_RERANKER_PROVIDER to an external provider when HINDSIGHT_ENFORCE_EXTERNAL_MODEL_PROVIDERS=true."
+            ;;
+    esac
+}
+
+ensure_api_key_auth
+ensure_external_llm_provider
+ensure_external_model_providers
+
 # =============================================================================
 # Embedded pg0 data integrity check (#675)
 #

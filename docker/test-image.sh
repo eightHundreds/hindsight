@@ -16,10 +16,16 @@
 #   HINDSIGHT_API_LLM_API_KEY                   - Required for API/standalone images (LLM verification)
 #   HINDSIGHT_API_LLM_PROVIDER                  - LLM provider (default: openai)
 #   HINDSIGHT_API_LLM_MODEL                     - LLM model (default: gpt-4o-mini)
+#   HINDSIGHT_API_TENANT_API_KEY                - Optional API key for authenticated deployments
+#   HINDSIGHT_CP_DATAPLANE_API_KEY              - Optional override for Control Plane -> API auth
+#   HINDSIGHT_REQUIRE_API_KEY_AUTH              - Optional startup enforcement flag
+#   HINDSIGHT_ENFORCE_EXTERNAL_LLM_PROVIDER     - Optional startup enforcement flag
+#   HINDSIGHT_ENFORCE_EXTERNAL_MODEL_PROVIDERS  - Optional startup enforcement flag
 #   HINDSIGHT_API_EMBEDDINGS_PROVIDER           - Embeddings provider (optional, for slim images: openai, cohere, tei)
 #   HINDSIGHT_API_EMBEDDINGS_OPENAI_API_KEY     - OpenAI API key for embeddings (optional)
 #   HINDSIGHT_API_RERANKER_PROVIDER             - Reranker provider (optional, for slim images: cohere, tei)
-#   HINDSIGHT_API_COHERE_API_KEY                - Cohere API key for reranking (optional)
+#   HINDSIGHT_API_RERANKER_COHERE_API_KEY       - Cohere API key for reranking (optional)
+#   HINDSIGHT_API_COHERE_API_KEY                - Legacy/shared Cohere API key fallback (optional)
 #   SMOKE_TEST_TIMEOUT                          - Timeout in seconds (default: 120)
 #   SMOKE_TEST_CONTAINER_NAME                   - Container name (default: hindsight-smoke-test)
 #
@@ -38,7 +44,7 @@
 #   export HINDSIGHT_API_EMBEDDINGS_PROVIDER=openai
 #   export HINDSIGHT_API_EMBEDDINGS_OPENAI_API_KEY=sk-xxx
 #   export HINDSIGHT_API_RERANKER_PROVIDER=cohere
-#   export HINDSIGHT_API_COHERE_API_KEY=xxx
+#   export HINDSIGHT_API_RERANKER_COHERE_API_KEY=xxx
 #   ./docker/test-image.sh hindsight-slim:test
 #
 # Exit codes:
@@ -130,6 +136,21 @@ else
         DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_API_LLM_API_KEY=${HINDSIGHT_API_LLM_API_KEY}"
     fi
     DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_API_LLM_MODEL=$LLM_MODEL"
+    if [ -n "${HINDSIGHT_API_TENANT_API_KEY:-}" ]; then
+        DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_API_TENANT_API_KEY=${HINDSIGHT_API_TENANT_API_KEY}"
+    fi
+    if [ -n "${HINDSIGHT_CP_DATAPLANE_API_KEY:-}" ]; then
+        DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_CP_DATAPLANE_API_KEY=${HINDSIGHT_CP_DATAPLANE_API_KEY}"
+    fi
+    if [ -n "${HINDSIGHT_REQUIRE_API_KEY_AUTH:-}" ]; then
+        DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_REQUIRE_API_KEY_AUTH=${HINDSIGHT_REQUIRE_API_KEY_AUTH}"
+    fi
+    if [ -n "${HINDSIGHT_ENFORCE_EXTERNAL_LLM_PROVIDER:-}" ]; then
+        DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_ENFORCE_EXTERNAL_LLM_PROVIDER=${HINDSIGHT_ENFORCE_EXTERNAL_LLM_PROVIDER}"
+    fi
+    if [ -n "${HINDSIGHT_ENFORCE_EXTERNAL_MODEL_PROVIDERS:-}" ]; then
+        DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_ENFORCE_EXTERNAL_MODEL_PROVIDERS=${HINDSIGHT_ENFORCE_EXTERNAL_MODEL_PROVIDERS}"
+    fi
 
     # Add Vertex AI config if provider is vertexai
     if [ "$LLM_PROVIDER" = "vertexai" ]; then
@@ -156,6 +177,9 @@ else
     # Add optional reranker provider config
     if [ -n "${HINDSIGHT_API_RERANKER_PROVIDER:-}" ]; then
         DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_API_RERANKER_PROVIDER=${HINDSIGHT_API_RERANKER_PROVIDER}"
+    fi
+    if [ -n "${HINDSIGHT_API_RERANKER_COHERE_API_KEY:-}" ]; then
+        DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_API_RERANKER_COHERE_API_KEY=${HINDSIGHT_API_RERANKER_COHERE_API_KEY}"
     fi
     if [ -n "${HINDSIGHT_API_COHERE_API_KEY:-}" ]; then
         DOCKER_CMD="$DOCKER_CMD -e HINDSIGHT_API_COHERE_API_KEY=${HINDSIGHT_API_COHERE_API_KEY}"
