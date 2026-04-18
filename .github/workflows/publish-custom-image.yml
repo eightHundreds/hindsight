@@ -101,7 +101,7 @@ jobs:
         with:
           context: .
           file: docker/standalone/Dockerfile
-          target: standalone-external-auth
+          target: standalone
           build-args: |
             INCLUDE_LOCAL_MODELS=false
             PRELOAD_ML_MODELS=false
