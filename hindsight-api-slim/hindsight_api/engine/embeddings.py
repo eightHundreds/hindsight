@@ -1078,11 +1078,16 @@ def create_embeddings_from_env() -> Embeddings:
 
     config = get_config()
     provider = config.embeddings_provider.lower()
+    # Keep each provider's historical default when unset so existing deployments
+    # only change batching behavior when they opt in via HINDSIGHT_API_EMBEDDINGS_BATCH_SIZE.
+    batch_size = config.embeddings_batch_size
 
     if provider == "tei":
         url = config.embeddings_tei_url
         if not url:
             raise ValueError(f"{ENV_EMBEDDINGS_TEI_URL} is required when {ENV_EMBEDDINGS_PROVIDER} is 'tei'")
+        if batch_size is not None:
+            return RemoteTEIEmbeddings(base_url=url, batch_size=batch_size)
         return RemoteTEIEmbeddings(base_url=url)
     elif provider == "local":
         return LocalSTEmbeddings(
@@ -1100,6 +1105,8 @@ def create_embeddings_from_env() -> Embeddings:
             )
         model = os.environ.get(ENV_EMBEDDINGS_OPENAI_MODEL, DEFAULT_EMBEDDINGS_OPENAI_MODEL)
         base_url = os.environ.get(ENV_EMBEDDINGS_OPENAI_BASE_URL) or None
+        if batch_size is not None:
+            return OpenAIEmbeddings(api_key=api_key, model=model, base_url=base_url, batch_size=batch_size)
         return OpenAIEmbeddings(api_key=api_key, model=model, base_url=base_url)
     elif provider == "openrouter":
         api_key = config.embeddings_openrouter_api_key
@@ -1107,6 +1114,13 @@ def create_embeddings_from_env() -> Embeddings:
             raise ValueError(
                 "HINDSIGHT_API_EMBEDDINGS_OPENROUTER_API_KEY, HINDSIGHT_API_OPENROUTER_API_KEY, "
                 f"or {ENV_LLM_API_KEY} is required when {ENV_EMBEDDINGS_PROVIDER} is 'openrouter'"
+            )
+        if batch_size is not None:
+            return OpenAIEmbeddings(
+                api_key=api_key,
+                model=config.embeddings_openrouter_model,
+                base_url="https://openrouter.ai/api/v1",
+                batch_size=batch_size,
             )
         return OpenAIEmbeddings(
             api_key=api_key,
@@ -1117,12 +1131,26 @@ def create_embeddings_from_env() -> Embeddings:
         api_key = config.embeddings_cohere_api_key
         if not api_key:
             raise ValueError(f"{ENV_EMBEDDINGS_COHERE_API_KEY} is required when {ENV_EMBEDDINGS_PROVIDER} is 'cohere'")
+        if batch_size is not None:
+            return CohereEmbeddings(
+                api_key=api_key,
+                model=config.embeddings_cohere_model,
+                base_url=config.embeddings_cohere_base_url,
+                batch_size=batch_size,
+            )
         return CohereEmbeddings(
             api_key=api_key,
             model=config.embeddings_cohere_model,
             base_url=config.embeddings_cohere_base_url,
         )
     elif provider == "litellm":
+        if batch_size is not None:
+            return LiteLLMEmbeddings(
+                api_base=config.embeddings_litellm_api_base,
+                api_key=config.embeddings_litellm_api_key,
+                model=config.embeddings_litellm_model,
+                batch_size=batch_size,
+            )
         return LiteLLMEmbeddings(
             api_base=config.embeddings_litellm_api_base,
             api_key=config.embeddings_litellm_api_key,
@@ -1133,6 +1161,15 @@ def create_embeddings_from_env() -> Embeddings:
         if not api_key:
             raise ValueError(
                 f"{ENV_EMBEDDINGS_LITELLM_SDK_API_KEY} is required when {ENV_EMBEDDINGS_PROVIDER} is 'litellm-sdk'"
+            )
+        if batch_size is not None:
+            return LiteLLMSDKEmbeddings(
+                api_key=api_key,
+                model=config.embeddings_litellm_sdk_model,
+                api_base=config.embeddings_litellm_sdk_api_base,
+                output_dimensions=config.embeddings_litellm_sdk_output_dimensions,
+                batch_size=batch_size,
+                encoding_format=config.embeddings_litellm_sdk_encoding_format,
             )
         return LiteLLMSDKEmbeddings(
             api_key=api_key,
@@ -1152,6 +1189,16 @@ def create_embeddings_from_env() -> Embeddings:
                     f"{ENV_EMBEDDINGS_GEMINI_API_KEY} or {ENV_LLM_API_KEY} is required "
                     f"when {ENV_EMBEDDINGS_PROVIDER} is 'google' (set VERTEXAI_PROJECT_ID for Vertex AI auth instead)"
                 )
+        if batch_size is not None:
+            return GeminiEmbeddings(
+                model=config.embeddings_gemini_model,
+                api_key=api_key,
+                vertexai_project_id=vertexai_project_id,
+                vertexai_region=config.embeddings_vertexai_region,
+                vertexai_service_account_key=config.embeddings_vertexai_service_account_key,
+                output_dimensionality=config.embeddings_gemini_output_dimensionality,
+                batch_size=batch_size,
+            )
         return GeminiEmbeddings(
             model=config.embeddings_gemini_model,
             api_key=api_key,
